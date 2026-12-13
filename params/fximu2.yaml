@@ -1,0 +1,72 @@
+# FXIMU2 driver and board parameters.
+# Board parameters are sent to the board on every connect, and `ros2 param set` forwards them.
+# Calibration (gyro and accel offset and scale, mag hard and soft iron, mount rotation) is owned
+# by the board: not here. The driver mirrors it as parameters; setting one writes the board.
+/**:
+  ros__parameters:
+
+    device_name: /dev/fximu              # udev rule from fximu_driver (VID 1cbe, PID 0002, serial 12345678)
+    imu_frame_id: imu_link
+    mag_frame_id: imu_link
+    imu_topic: /imu/data
+    mag_topic: /imu/mag
+    publish_mag: true                    # sensor_msgs/MagneticField, tesla
+
+    orientation_variance: 1.0e-4         # rad^2, roll and pitch
+    orientation_variance_yaw: 3.0e-3     # rad^2, yaw: ~3 deg with use_mag (1.0e-2 without: it drifts)
+    gyro_variance: 1.0e-5                # (rad/s)^2, at rest: 2e-5 measured at 100 Hz, halved for 8-sample means
+    accel_variance: 5.0e-4               # (m/s^2)^2, at rest: 1e-3 measured at 100 Hz, halved
+    mag_variance: 2.5e-13                # T^2, at rest: 5e-13 measured at 100 Hz, halved
+
+    time_drift_bound_ppm: 200.0          # board clock measured +110..130 ppm against the host
+    time_reset_threshold_ms: 50.0
+    time_reset_count: 64
+    time_latency_ns: 0
+
+    # --- board: sensors (a change restarts the sensors) ---
+    sensor_rate_hz: 400                  # gyro rate = filter rate: 800 400 200 100 50 25
+    accel_rate_hz: 400                   # accel + mag (hybrid): 400 200 100 50 25
+    gyro_fsr: 0                          # 0 2000, 1 1000, 2 500, 3 250 dps
+    accel_fsr: 2                         # 0 2 g, 1 4 g, 2 8 g
+    gyro_bw: 0                           # gyro low pass: 0 ODR/3.125, 1 ODR/6.25, 2 ODR/12.5
+    accel_low_noise: false               # FXOS lnoise, only with accel_fsr 0 or 1
+
+    # --- board: output ---
+    output_div: 8                        # filter steps per packet: 400 / 8 = 50 Hz (4 = 100 Hz)
+    world_frame: 1                       # 0 NWU, 1 ENU (REP 103); matters with use_mag
+    mag_raw: false                       # true: mag as measured, sensor axes (for mag calibration)
+    accel_raw: false                     # true: accel as measured, sensor axes (for accel calibration)
+    auto_level: true                     # true: at power-up, once still, level and gyro offsets for the
+                                         #   session (RAM); refused over 10 deg; stored values stay
+
+    # --- board: axis maps, signed source axis per body axis (axis_check.py: identity) ---
+    gyro_axis_x: 1
+    gyro_axis_y: 2
+    gyro_axis_z: 3
+    accel_axis_x: 1
+    accel_axis_y: 2
+    accel_axis_z: 3
+    mag_axis_x: 1
+    mag_axis_y: 2
+    mag_axis_z: 3
+
+    # --- board: filter ---
+    gain_acc: 0.02                       # accelerometer correction per filter step
+    gain_mag: 0.001                      # magnetometer correction per filter step
+    adaptive_gain: true                  # lower gain_acc while |a| is 10..20 % away from g
+    gain_alpha: 0.95
+    use_mag: true                        # heading from the magnetometer (calibrate it first: fximu2_mag_cal.py)
+
+    # --- board: steady detection and gyro bias ---
+    bias_adaptive: true
+    bias_alpha: 0.01
+    bias_max: 0.0349                     # rad/s (2 deg/s), 0 = no limit
+    steady_gyro: 0.0349                  # rad/s
+    steady_delta_gyro: 0.0698            # rad/s
+    steady_delta_accel: 0.30             # m/s^2 (FXOS8700 noise; the L475 used 0.098)
+    steady_samples: 3
+
+    # --- board: calibration command (~/calibrate): robot on level ground and still; saves the gyro
+    #     offsets and the level (mount roll and pitch); over 10 deg from level the gyro offsets only ---
+    calibration_time: 5.0                # s
+    calibration_max_unsteady: 0.05
