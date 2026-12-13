@@ -32,7 +32,7 @@
     accel_low_noise: false               # FXOS lnoise, only with accel_fsr 0 or 1
 
     # --- board: output ---
-    output_div: 8                        # filter steps per packet: 400 / 8 = 50 Hz (4 = 100 Hz)
+    output_div: 16                       # filter steps per packet: 400 / 16 = 25 Hz (8 = 50 Hz, 20 = 20 Hz)
     world_frame: 1                       # 0 NWU, 1 ENU (REP 103); matters with use_mag
     mag_raw: false                       # true: mag as measured, sensor axes (for mag calibration)
     accel_raw: false                     # true: accel as measured, sensor axes (for accel calibration)
