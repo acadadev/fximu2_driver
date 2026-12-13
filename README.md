@@ -8,7 +8,8 @@ over USB CDC. The node publishes `sensor_msgs/Imu` on `/imu/data` and
 ## Build and run
 
 ```bash
-cd ~/fximu2_ws/src && git clone <this repository> fximu2_driver
+mkdir -p ~/fximu2_ws/src && cd ~/fximu2_ws/src
+git clone https://github.com/acadadev/fximu2_driver.git
 cd ~/fximu2_ws
 source /opt/ros/jazzy/setup.bash
 colcon build --cmake-args -DCMAKE_BUILD_TYPE=Release
@@ -55,7 +56,8 @@ These run against the running driver:
 | `fximu2_mag_spin.py` | Refines the horizontal hard iron: turn the mounted robot in place on its floor |
 | `fximu2_heading.py` | Live compass heading from the calibrated magnetometer |
 
-Each one starts with `ros2 run fximu2_driver <script> --help`.
+Each one lists its options with `--help`, for example
+`ros2 run fximu2_driver fximu2_mag_cal.py --help`.
 
 ## Files
 
