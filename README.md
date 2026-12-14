@@ -3,7 +3,8 @@
 A ROS 2 (Jazzy) driver for the FXIMU2 board: FXIMU v01c, with a TM4C123GH6PM,
 an FXOS8700CQ and an FXAS21002C. The board runs its own orientation filter and streams
 over USB CDC. The node publishes `sensor_msgs/Imu` on `/imu/data` and
-`sensor_msgs/MagneticField` (in tesla) on `/imu/mag`.
+`sensor_msgs/MagneticField` (in tesla) on `/imu/mag` when `publish_mag` is true (default
+false; the mag tools switch it on while they run).
 
 ## Build and run
 

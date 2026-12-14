@@ -158,7 +158,7 @@ def record(board, seconds):
                       f'{"  good, Ctrl-C when done" if cov >= 80 else ""}', end='', flush=True)
             elif n == 0 and now - t0 > 3 and now - last >= 1:
                 last = now
-                print('\rno data on /imu/mag: driver running, enable_mag and publish_mag true, ROS_DOMAIN_ID right?',
+                print('\rno data on /imu/mag: driver running, ROS_DOMAIN_ID right?',
                       end='', flush=True)
     except KeyboardInterrupt:
         pass

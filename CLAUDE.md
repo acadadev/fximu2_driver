@@ -61,7 +61,8 @@ Rules the code depends on:
 - Three mag switches: `enable_mag` (board, sensor group: the FXOS8700 samples the mag;
   false = accel only, packet mag 0, a 25 Hz accel rate runs at 50), `publish_mag` (driver:
   `/imu/mag` exists only while this and `enable_mag` are true, made and dropped live in
-  `after_set()`), `use_mag` (board, runtime: the filter's heading correction). All three
+  `after_set()`; default false: `Board.mag_topic_on()` in the mag tools switches it on and
+  `close()` off again), `use_mag` (board, runtime: the filter's heading correction). All three
   switch live. `use_mag` without `enable_mag` is not refused: the board runs without the
   mag and the driver warns. `mag_pub_` changes live, so the reader thread copies it under
   `mag_pub_mutex_`.

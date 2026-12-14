@@ -48,7 +48,7 @@ public:
     mag_frame_ = declare_parameter<std::string>("mag_frame_id", "imu_link");
     imu_topic_ = declare_parameter<std::string>("imu_topic", "/imu/data");
     mag_topic_ = declare_parameter<std::string>("mag_topic", "/imu/mag");
-    publish_mag_ = declare_parameter<bool>("publish_mag", true);
+    publish_mag_ = declare_parameter<bool>("publish_mag", false);
 
     orientation_var_ = declare_parameter<double>("orientation_variance", 1.0e-4);
     orientation_var_yaw_ = declare_parameter<double>("orientation_variance_yaw", 1.0e-2);
@@ -626,7 +626,7 @@ private:
   struct Reply { uint8_t result; uint8_t value[4]; };
 
   std::string device_, imu_frame_, mag_frame_, imu_topic_, mag_topic_;
-  std::atomic<bool> publish_mag_{true};
+  std::atomic<bool> publish_mag_{false};
   double orientation_var_, orientation_var_yaw_, gyro_var_, accel_var_, mag_var_;
   int64_t latency_ns_ = 0;
 

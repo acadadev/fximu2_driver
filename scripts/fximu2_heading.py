@@ -7,6 +7,7 @@ Shows the heading of the robot's +x axis (its nose), clockwise from north as on 
 /imu/mag tilted back to level with the accel of /imu/data. Also |B| and the dip angle (both should
 stay the same in every direction once calibrated), and the filter's own yaw as a heading (with
 use_mag false that one is the gyro's integration, so it drifts and has an arbitrary zero).
+Needs enable_mag; publish_mag is switched on while it runs and off again at the end.
 
 To check the heading: put the robot facing a known direction (a phone compass beside it, or a
 wall whose direction you know), type a label (N, E, S, W, ...) and press Enter: the row is kept.
@@ -26,6 +27,9 @@ import sys
 import time
 
 import numpy as np
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from fximu2_accel_cal import Board  # noqa: E402
 
 
 def heading(m, a):
@@ -62,10 +66,10 @@ def main():
 
     import rclpy
     from rclpy.qos import qos_profile_sensor_data
-    from rclpy.signals import SignalHandlerOptions
     from sensor_msgs.msg import Imu, MagneticField
-    rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
-    node = rclpy.create_node('fximu2_heading')
+    board = Board('fximu2_heading', listen=False)
+    board.mag_topic_on()
+    node = board.node
     mags, imus = [], []
     node.create_subscription(MagneticField, '/imu/mag', lambda m: mags.append(
         (time.time(), m.magnetic_field.x * 1e6, m.magnetic_field.y * 1e6, m.magnetic_field.z * 1e6)),
@@ -98,7 +102,7 @@ def main():
             if len(M) == 0 or len(I) == 0:
                 if now - last > 1:
                     last = now
-                    print('\rno data on /imu/mag or /imu/data: driver running, enable_mag and publish_mag true, ROS_DOMAIN_ID right?', end='', flush=True)
+                    print('\rno data on /imu/mag or /imu/data: driver running, ROS_DOMAIN_ID right?', end='', flush=True)
                 continue
             m, a = M.mean(axis=0), I[:, :3].mean(axis=0)
             h, dip = heading(m, a)
@@ -125,7 +129,7 @@ def main():
             e = np.array(errs)
             print(f'\nerror: mean {e.mean():+.1f} deg (declination, or how the compass was read), '
                   f'spread {e.max() - e.min():.1f} deg (the calibration: small is good)')
-    node.destroy_node()
+    board.close()
     sys.stdout.flush()
     os._exit(0)
 

@@ -97,7 +97,7 @@ def report(poses, b, s, g):
 class Board:
     """the driver's parameters and topic, through rclpy"""
 
-    def __init__(self, name='fximu2_accel_cal', mag=False):
+    def __init__(self, name='fximu2_accel_cal', mag=False, listen=True):
         import rclpy
         from rclpy.qos import qos_profile_sensor_data
         from rclpy.signals import SignalHandlerOptions
@@ -110,12 +110,28 @@ class Board:
         self.get_cli = self.node.create_client(GetParameters, NODE + '/get_parameters')
         self.set_cli = self.node.create_client(SetParametersAtomically, NODE + '/set_parameters_atomically')
         self.samples = []
-        if mag:     # (t, x, y, z) in uT
+        self._publish_mag_off = False
+        if not listen:
+            pass    # the caller subscribes itself
+        elif mag:   # (t, x, y, z) in uT
             self.node.create_subscription(MagneticField, '/imu/mag', self._mag, qos_profile_sensor_data)
         else:
             self.node.create_subscription(Imu, TOPIC, self._imu, qos_profile_sensor_data)
         if not self.get_cli.wait_for_service(timeout_sec=10.0):
             sys.exit(f'{NODE} not found: is the driver running, and ROS_DOMAIN_ID the robot\'s?')
+        if mag:
+            self.mag_topic_on()
+
+    def mag_topic_on(self):
+        """/imu/mag needs enable_mag and publish_mag: publish_mag (default false) is switched on
+        here and back off in close(); enable_mag false ends the tool (switching it restarts the sensors)"""
+        if not self.get('enable_mag'):
+            self.close()
+            sys.exit('enable_mag is false: the board does not sample the mag. Set it true first.')
+        if not self.get('publish_mag'):
+            self.set({'publish_mag': True})
+            self._publish_mag_off = True
+            print('publish_mag switched on for this tool (off again at the end)')
 
     def _imu(self, m):
         t = m.header.stamp.sec + m.header.stamp.nanosec * 1e-9
@@ -153,6 +169,12 @@ class Board:
         self.rclpy.spin_once(self.node, timeout_sec=t)
 
     def close(self):
+        if self._publish_mag_off:
+            self._publish_mag_off = False
+            try:
+                self.set({'publish_mag': False})
+            except Exception as e:
+                print(f'publish_mag left on: {e}')
         try:
             self.node.destroy_node()
             self.rclpy.try_shutdown()

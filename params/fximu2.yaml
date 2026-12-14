@@ -10,7 +10,7 @@
     mag_frame_id: imu_link
     imu_topic: /imu/data
     mag_topic: /imu/mag
-    publish_mag: true                    # sensor_msgs/MagneticField, tesla; only with enable_mag; live
+    publish_mag: false                   # sensor_msgs/MagneticField, tesla; only with enable_mag; live (the mag tools switch it on while they run)
 
     orientation_variance: 1.0e-4         # rad^2, roll and pitch
     orientation_variance_yaw: 1.0e-2     # rad^2, yaw without use_mag: it drifts (3.0e-3, ~3 deg, with use_mag)
