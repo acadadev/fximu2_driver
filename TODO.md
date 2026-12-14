@@ -72,5 +72,6 @@ missing.
 | Does the heading depend on where the robot is? | Indoors |B| was 41 µT in the air, 36 µT on the floor; concrete bends the field | Drive the carpet; compare the mag heading with the AprilTag heading at each fix; map the error over the carpet |
 | How much latency is there? | `time_latency_ns` is 0; USB and the 50 Hz window add some | Tap test: a sharp knock seen in accel vs a microphone or the camera; or the gyro vs camera during a fast turn |
 | Do the motors matter at full current? | Tested driving straight at normal speed only | `fximu2_heading.py` during hard acceleration and while stalled against a wall |
+| Does the accel calibration hold with `enable_mag` false? | On the duckiebot 2026-12-14, at rest: \|a\| 9.79 m/s² with the mag on (hybrid), 9.83 with it off (accel only), back to 9.79 on; calibrated in hybrid mode | Six faces (`fximu2_accel_cal.py check`) with `enable_mag` false. If it differs, either calibrate per mode or keep the mag on whenever the accel matters |
 | Does the yaw hold over an hour with `use_mag`? | Seen for minutes only | TESTPLAN R9 for 60 min, logging the mag heading and the filter yaw |
 | Is `gain_mag` 0.001 right? | Default from the L475 port, not tuned | Step response after a 90° turn, and the R10 disturbance test at 0.0005 / 0.001 / 0.002 |
