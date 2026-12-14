@@ -58,6 +58,13 @@ Rules the code depends on:
 - Every non-calibration param is pushed from the yaml on connect, so a setting lasts only if
   it is in the yaml.
 - Link stats are logged at once when an error count rises, else every 10 minutes.
+- Three mag switches: `enable_mag` (board, sensor group: the FXOS8700 samples the mag;
+  false = accel only, packet mag 0, a 25 Hz accel rate runs at 50), `publish_mag` (driver:
+  `/imu/mag` exists only while this and `enable_mag` are true, made and dropped live in
+  `after_set()`), `use_mag` (board, runtime: the filter's heading correction). All three
+  switch live. `use_mag` without `enable_mag` is not refused: the board runs without the
+  mag and the driver warns. `mag_pub_` changes live, so the reader thread copies it under
+  `mag_pub_mutex_`.
 - The tools end with `os._exit(0)` (rclpy could hang on exit) and ask before writing.
   Each saves its recording in the current directory (`accel_poses_*`, `magf_*`,
   `magspin_*`); `fit FILE` re-fits one.
@@ -67,5 +74,5 @@ Rules the code depends on:
 1. Bench, board off the robot: `fximu2_accel_cal.py` (six faces; extras check the fit).
 2. Mounted, robot level and still: `~/calibrate` (gyro offsets + mount roll/pitch).
 3. On the robot, battery: `fximu2_mag_cal.py --field <WMM µT>`, then `fximu2_mag_spin.py`,
-   check with `fximu2_heading.py`; then `use_mag: true`.
+   check with `fximu2_heading.py`; then `use_mag: true` (needs `enable_mag`, the default).
 The duckiebot's board went through all of it on 2026-12-13 (`auto_level` and `use_mag` on).

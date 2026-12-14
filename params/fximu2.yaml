@@ -10,7 +10,7 @@
     mag_frame_id: imu_link
     imu_topic: /imu/data
     mag_topic: /imu/mag
-    publish_mag: true                    # sensor_msgs/MagneticField, tesla
+    publish_mag: true                    # sensor_msgs/MagneticField, tesla; only with enable_mag; live
 
     orientation_variance: 1.0e-4         # rad^2, roll and pitch
     orientation_variance_yaw: 1.0e-2     # rad^2, yaw without use_mag: it drifts (3.0e-3, ~3 deg, with use_mag)
@@ -25,7 +25,8 @@
 
     # --- board: sensors (a change restarts the sensors) ---
     sensor_rate_hz: 400                  # gyro rate = filter rate: 800 400 200 100 50 25
-    accel_rate_hz: 400                   # accel + mag (hybrid): 400 200 100 50 25
+    accel_rate_hz: 400                   # accel + mag (hybrid): 400 200 100 50 25 (enable_mag false: 25 runs at 50)
+    enable_mag: true                     # magnetometer on: sampled and in the packet; false: FXOS accel only, no /imu/mag
     gyro_fsr: 0                          # 0 2000, 1 1000, 2 500, 3 250 dps
     accel_fsr: 2                         # 0 2 g, 1 4 g, 2 8 g
     gyro_bw: 0                           # gyro low pass: 0 ODR/3.125, 1 ODR/6.25, 2 ODR/12.5
@@ -55,7 +56,7 @@
     gain_mag: 0.001                      # magnetometer correction per filter step
     adaptive_gain: true                  # lower gain_acc while |a| is 10..20 % away from g
     gain_alpha: 0.95
-    use_mag: false                       # heading from the magnetometer (calibrate it first: fximu2_mag_cal.py); off on duckiebot: uncalibrated, it bent the yaw by +-5 deg with direction
+    use_mag: false                       # heading from the magnetometer (calibrate it first: fximu2_mag_cal.py); needs enable_mag; live
 
     # --- board: steady detection and gyro bias ---
     bias_adaptive: true

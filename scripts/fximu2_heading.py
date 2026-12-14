@@ -98,7 +98,7 @@ def main():
             if len(M) == 0 or len(I) == 0:
                 if now - last > 1:
                     last = now
-                    print('\rno data on /imu/mag or /imu/data: driver running, ROS_DOMAIN_ID right?', end='', flush=True)
+                    print('\rno data on /imu/mag or /imu/data: driver running, enable_mag and publish_mag true, ROS_DOMAIN_ID right?', end='', flush=True)
                 continue
             m, a = M.mean(axis=0), I[:, :3].mean(axis=0)
             h, dip = heading(m, a)

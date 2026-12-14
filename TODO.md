@@ -13,7 +13,7 @@ missing.
     accel offsets, flat".
   - Link statistics: logged at once when an error count rises, else every 10 min (README
     says every 10 s).
-  - Missing: `auto_level`, `use_mag`, `accel_raw`/`mag_raw`, the mount parameters,
+  - Missing: `auto_level`, `use_mag`, `enable_mag`/`publish_mag` (live), `accel_raw`/`mag_raw`, the mount parameters,
     `fximu2_params.py wipe-calibration`, factory defaults keeping calibration.
 - [ ] A `CALIBRATION.md`: what each calibration corrects, the physical reference it uses (g,
   level floor, Earth's field, a turn), the order for a new board, where each value lives
@@ -46,7 +46,8 @@ missing.
 
 ## Driver
 
-- [ ] Yaw covariance: `orientation_variance_yaw` is one fixed number (3e-3 with `use_mag`).
+- [ ] Yaw covariance: `orientation_variance_yaw` is one fixed number (3e-3 with `use_mag`),
+  now wrong half the time since `use_mag` switches live.
   The firmware knows whether the filter used the mag (`with_mag`), but the packet does not
   carry it. Carry it, and report a larger yaw variance when the mag is off or rejected.
 - [ ] Covariances from data: gyro, accel and mag variances in the yaml are guesses. Measure

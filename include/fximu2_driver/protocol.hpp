@@ -135,6 +135,7 @@ constexpr ParamDef PARAMS[] = {
   {"mag_raw",            PType::BOOL,    4, false, false},
   {"accel_raw",          PType::BOOL,    5, false, false},
   {"auto_level",         PType::BOOL,    6, false, false},
+  {"enable_mag",         PType::BOOL,    7, true,  false},
 };
 // clang-format on
 

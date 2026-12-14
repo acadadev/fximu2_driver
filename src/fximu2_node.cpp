@@ -2,7 +2,8 @@
 //
 // The board streams 64-byte '$' packets on its own (orientation, accel, gyro, mag, board time).
 // This node maps the board time to host time (PassiveTimeMapper, from fximu_driver), publishes
-// sensor_msgs/Imu and sensor_msgs/MagneticField, pushes the yaml parameters to the board on every
+// sensor_msgs/Imu and sensor_msgs/MagneticField (when enable_mag and publish_mag are both true;
+// both can be switched live, as can use_mag), pushes the yaml parameters to the board on every
 // connect (each write is answered by an 'R' packet), forwards `ros2 param set` to the board, and
 // offers ~/calibrate (robot on level ground: gyro offsets and level). Calibration values are owned by the board (EEPROM): never pushed from the yaml;
 // read back on connect into ROS parameters; setting one writes it to the board.
@@ -65,6 +66,8 @@ public:
     declare_device_parameters();
     param_cb_ = add_on_set_parameters_callback(
       [this](const std::vector<rclcpp::Parameter> & p) { return on_set(p); });
+    post_set_cb_ = add_post_set_parameters_callback(
+      [this](const std::vector<rclcpp::Parameter> & p) { after_set(p); });
   }
 
   ~Fximu2Node() override { serial_.close(); }
@@ -74,9 +77,8 @@ public:
     // reliable, as fximu_driver: matches both reliable and best-effort subscribers (RViz, ros2 topic hz)
     const auto qos = rclcpp::QoS(rclcpp::KeepLast(100)).reliable();
     imu_pub_ = create_publisher<sensor_msgs::msg::Imu>(imu_topic_, qos);
-    if (publish_mag_) {
-      mag_pub_ = create_publisher<sensor_msgs::msg::MagneticField>(mag_topic_, qos);
-    }
+    update_mag_publisher();
+    check_mag_settings();
     calibrate_srv_ = create_service<std_srvs::srv::Trigger>(
       "~/calibrate",
       [this](const std::shared_ptr<std_srvs::srv::Trigger::Request>,
@@ -91,6 +93,7 @@ public:
   CallbackReturn on_activate(const lc::State &) override
   {
     imu_pub_->on_activate();
+    std::lock_guard<std::mutex> l(mag_pub_mutex_);
     if (mag_pub_) {
       mag_pub_->on_activate();
     }
@@ -100,6 +103,7 @@ public:
   CallbackReturn on_deactivate(const lc::State &) override
   {
     imu_pub_->on_deactivate();
+    std::lock_guard<std::mutex> l(mag_pub_mutex_);
     if (mag_pub_) {
       mag_pub_->on_deactivate();
     }
@@ -112,7 +116,10 @@ public:
     watchdog_.reset();
     serial_.close();
     imu_pub_.reset();
-    mag_pub_.reset();
+    {
+      std::lock_guard<std::mutex> l(mag_pub_mutex_);
+      mag_pub_.reset();
+    }
     calibrate_srv_.reset();
     return CallbackReturn::SUCCESS;
   }
@@ -136,6 +143,7 @@ private:
       {"bias_max", 0.0349}, {"steady_gyro", 0.0349}, {"steady_delta_gyro", 0.0698},
       {"steady_delta_accel", 0.30}, {"calibration_time", 5.0}, {"calibration_max_unsteady", 0.05},
       {"adaptive_gain", 1}, {"bias_adaptive", 1}, {"use_mag", 0}, {"accel_low_noise", 0}, {"mag_raw", 0}, {"accel_raw", 0}, {"auto_level", 0},
+      {"enable_mag", 1},
     };
     auto def = [&](const char * n) {
       for (const auto & d : defaults) {
@@ -322,6 +330,50 @@ private:
     return r;
   }
 
+  // after a set took effect: the mag publisher follows enable_mag and publish_mag
+  void after_set(const std::vector<rclcpp::Parameter> & params)
+  {
+    bool mag = false;
+    for (const auto & p : params) {
+      const auto & n = p.get_name();
+      mag = mag || n == "enable_mag" || n == "publish_mag" || n == "use_mag";
+    }
+    if (!mag) { return; }
+    publish_mag_ = get_parameter("publish_mag").as_bool();
+    if (configured_) {
+      update_mag_publisher();
+    }
+    check_mag_settings();
+  }
+
+  // the mag topic exists while enable_mag (the board samples the mag) and publish_mag are both
+  // true; made or dropped live, activated if the node is active
+  void update_mag_publisher()
+  {
+    const bool want = publish_mag_ && get_parameter("enable_mag").as_bool();
+    std::lock_guard<std::mutex> l(mag_pub_mutex_);
+    if (want && !mag_pub_) {
+      mag_pub_ = create_publisher<sensor_msgs::msg::MagneticField>(
+        mag_topic_, rclcpp::QoS(rclcpp::KeepLast(100)).reliable());
+      if (get_current_state().id() == lifecycle_msgs::msg::State::PRIMARY_STATE_ACTIVE) {
+        mag_pub_->on_activate();
+      }
+      RCLCPP_INFO(get_logger(), "publishing %s", mag_topic_.c_str());
+    } else if (!want && mag_pub_) {
+      mag_pub_.reset();
+      RCLCPP_INFO(get_logger(), "%s no longer published", mag_topic_.c_str());
+    }
+  }
+
+  // use_mag needs the mag sampled: not enforced (the board falls back to no mag), only told
+  void check_mag_settings()
+  {
+    if (get_parameter("use_mag").as_bool() && !get_parameter("enable_mag").as_bool()) {
+      RCLCPP_WARN(get_logger(), "use_mag is true but enable_mag is false: the board has no mag "
+        "samples, so the filter runs without the mag (yaw drifts)");
+    }
+  }
+
   // ---------------------------------------------------------------- connection
 
   void connect()
@@ -468,7 +520,12 @@ private:
         m.linear_acceleration_covariance[8] = accel_var_;
       imu_pub_->publish(m);
     }
-    if (mag_pub_ && mag_pub_->is_activated()) {
+    lc::LifecyclePublisher<sensor_msgs::msg::MagneticField>::SharedPtr mag_pub;
+    {
+      std::lock_guard<std::mutex> l(mag_pub_mutex_);
+      mag_pub = mag_pub_;
+    }
+    if (mag_pub && mag_pub->is_activated()) {
       sensor_msgs::msg::MagneticField m;
       m.header.stamp = stamp;
       m.header.frame_id = mag_frame_;
@@ -477,7 +534,7 @@ private:
       m.magnetic_field.z = f32(&p[49]) * 1e-6;
       m.magnetic_field_covariance[0] = m.magnetic_field_covariance[4] =
         m.magnetic_field_covariance[8] = mag_var_;
-      mag_pub_->publish(m);
+      mag_pub->publish(m);
     }
   }
 
@@ -569,7 +626,7 @@ private:
   struct Reply { uint8_t result; uint8_t value[4]; };
 
   std::string device_, imu_frame_, mag_frame_, imu_topic_, mag_topic_;
-  bool publish_mag_ = true;
+  std::atomic<bool> publish_mag_{true};
   double orientation_var_, orientation_var_yaw_, gyro_var_, accel_var_, mag_var_;
   int64_t latency_ns_ = 0;
 
@@ -596,10 +653,12 @@ private:
   std::atomic<bool> configured_{false}, pushing_{false}, restart_deferred_{false}, restart_requested_{false};
 
   lc::LifecyclePublisher<sensor_msgs::msg::Imu>::SharedPtr imu_pub_;
+  std::mutex mag_pub_mutex_;                       // mag_pub_ changes live (publish_mag, enable_mag)
   lc::LifecyclePublisher<sensor_msgs::msg::MagneticField>::SharedPtr mag_pub_;
   rclcpp::Service<std_srvs::srv::Trigger>::SharedPtr calibrate_srv_;
   rclcpp::TimerBase::SharedPtr watchdog_;
   rclcpp::node_interfaces::OnSetParametersCallbackHandle::SharedPtr param_cb_;
+  rclcpp::node_interfaces::PostSetParametersCallbackHandle::SharedPtr post_set_cb_;
 };
 
 }  // namespace fximu2_driver
