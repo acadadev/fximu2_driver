@@ -13,7 +13,7 @@
     publish_mag: true                    # sensor_msgs/MagneticField, tesla
 
     orientation_variance: 1.0e-4         # rad^2, roll and pitch
-    orientation_variance_yaw: 3.0e-3     # rad^2, yaw: ~3 deg with use_mag (1.0e-2 without: it drifts)
+    orientation_variance_yaw: 1.0e-2     # rad^2, yaw without use_mag: it drifts (3.0e-3, ~3 deg, with use_mag)
     gyro_variance: 1.0e-5                # (rad/s)^2, at rest: 2e-5 measured at 100 Hz, halved for 8-sample means
     accel_variance: 5.0e-4               # (m/s^2)^2, at rest: 1e-3 measured at 100 Hz, halved
     mag_variance: 2.5e-13                # T^2, at rest: 5e-13 measured at 100 Hz, halved
@@ -55,7 +55,7 @@
     gain_mag: 0.001                      # magnetometer correction per filter step
     adaptive_gain: true                  # lower gain_acc while |a| is 10..20 % away from g
     gain_alpha: 0.95
-    use_mag: true                        # heading from the magnetometer (calibrate it first: fximu2_mag_cal.py)
+    use_mag: false                       # heading from the magnetometer (calibrate it first: fximu2_mag_cal.py); off on duckiebot: uncalibrated, it bent the yaw by +-5 deg with direction
 
     # --- board: steady detection and gyro bias ---
     bias_adaptive: true
